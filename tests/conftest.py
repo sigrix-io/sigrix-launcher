@@ -124,6 +124,42 @@ def repr_digest(content: bytes) -> str:
 
 
 @dataclass
+class ServedSkill:
+    """A skill the fake distributor holds for the buyer, listed as Sigrix lists one."""
+
+    id: str
+    name: str
+    body: str = "Answer in the shop's voice."
+    description: str = ""
+    references: dict[str, bytes] = field(default_factory=dict)
+
+    def files(self) -> dict[str, bytes]:
+        front = f"---\nname: {self.name}\ndescription: {self.says}\nlicense: Proprietary\n---\n\n"
+        return {"SKILL.md": f"{front}{self.body}\n".encode(), **self.references}
+
+    @property
+    def says(self) -> str:
+        return self.description or f"What {self.name} does."
+
+    @property
+    def url(self) -> str:
+        return f"https://sigrix.test/skill/{self.id}"
+
+    def listed(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "description": self.says,
+            "version": "1.0.0",
+            "url": self.url,
+            "files": [
+                {"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                for path, data in self.files().items()
+            ],
+        }
+
+
+@dataclass
 class Distributor:
     """What the fake distributor answers, and what it was asked."""
 
@@ -134,6 +170,10 @@ class Distributor:
     bundle: bytes = b""
     digest: str | None = None  # None: the right one; "": none at all
     bundle_error: dict[str, Any] | None = None
+    skills: list[ServedSkill] = field(default_factory=list)
+    list_status: int = 200
+    file_status: int = 200
+    before_file: Any = None  # called with the path before a skill's file is answered
     requests: list[tuple[str, dict[str, str]]] = field(default_factory=list)
     _server: ThreadingHTTPServer | None = None
 
@@ -169,6 +209,10 @@ def _handler(distributor: Distributor) -> type[BaseHTTPRequestHandler]:
                 self._check()
             elif self.path == f"/postern/v0/bundles/{AGENT_ID}":
                 self._bundle()
+            elif self.path == "/postern/v0/skills":
+                self._skills()
+            elif self.path.startswith("/postern/v0/skills/"):
+                self._skill_file(*self.path.removeprefix("/postern/v0/skills/").split("/", 1))
             else:
                 self._send(404, b'{"error": {"code": "not_found", "message": "Not found."}}', {})
 
@@ -197,6 +241,27 @@ def _handler(distributor: Distributor) -> type[BaseHTTPRequestHandler]:
                 headers["Repr-Digest"] = digest
             self._send(200, distributor.bundle, headers)
 
+        def _refuse(self, status: int) -> None:
+            headers = {"Retry-After": "60"} if status == 503 else {}
+            self._send(status, b'{"error": {"code": "x", "message": "x"}}', headers)
+
+        def _skills(self) -> None:
+            if distributor.list_status != 200:
+                self._refuse(distributor.list_status)
+                return
+            body = {"skills": [skill.listed() for skill in distributor.skills]}
+            self._send(200, json.dumps(body).encode(), {"Content-Type": "application/json"})
+
+        def _skill_file(self, skill_id: str, path: str) -> None:
+            if distributor.before_file is not None:
+                distributor.before_file(path)
+            files = next((skill.files() for skill in distributor.skills if skill.id == skill_id), {})
+            if distributor.file_status != 200 or path not in files:
+                self._refuse(404 if distributor.file_status == 200 else distributor.file_status)
+                return
+            digest = repr_digest(files[path]) if distributor.digest is None else distributor.digest
+            self._send(200, files[path], {"Content-Type": "text/plain", **({"Repr-Digest": digest} if digest else {})})
+
     return Handler
 
 
@@ -206,7 +271,7 @@ def distributor() -> Any:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(state))
     state._server = server
     state.base_url = f"http://127.0.0.1:{server.server_address[1]}"
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     yield state
     state.stop()

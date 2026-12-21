@@ -28,7 +28,7 @@ import sys
 import zipfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -82,6 +82,22 @@ class PackageUnavailable(LaunchError):
 
 
 @dataclass(frozen=True)
+class Account:
+    """Whose purchases these are, and where they are asked about."""
+
+    token: str = field(repr=False)
+    distributor: str
+
+    @property
+    def token_page(self) -> str:
+        return f"{self.distributor}/account/plugins"
+
+    @property
+    def purchases_page(self) -> str:
+        return f"{self.distributor}/account/purchases"
+
+
+@dataclass(frozen=True)
 class Settings:
     """What one start needs, resolved from the command line and the environment."""
 
@@ -122,14 +138,22 @@ def settings_from_environment(agent_id: str, environ: Mapping[str, str] | None =
             f"{agent_id!r} is not a listing identifier: an identifier is {AGENT_ID_SHAPE}. "
             "Copy this server's configuration from the listing's page again."
         )
-    distributor = (str(env.get(DISTRIBUTOR_ENV) or "").strip() or DEFAULT_DISTRIBUTOR).rstrip("/")
-    token = str(env.get(TOKEN_ENV) or "").strip()
-    if not token:
+    account = account_from_environment(env)
+    return Settings(agent_id=agent_id, token=account.token, distributor=account.distributor, home=cache_home(env))
+
+
+def account_from_environment(environ: Mapping[str, str] | None = None) -> Account:
+    env = os.environ if environ is None else environ
+    account = Account(
+        token=str(env.get(TOKEN_ENV) or "").strip(),
+        distributor=(str(env.get(DISTRIBUTOR_ENV) or "").strip() or DEFAULT_DISTRIBUTOR).rstrip("/"),
+    )
+    if not account.token:
         raise LaunchError(
             f"{TOKEN_ENV} is not set. It is the token on your Sigrix account's plugins page, "
-            f'{distributor}/account/plugins — put it in the "env" block of this server\'s configuration.'
+            f'{account.token_page} — put it in the "env" block of this server\'s configuration.'
         )
-    return Settings(agent_id=agent_id, token=token, distributor=distributor, home=cache_home(env))
+    return account
 
 
 def cache_home(environ: Mapping[str, str]) -> Path:
@@ -573,11 +597,13 @@ __all__ = [
     "DISTRIBUTOR_ENV",
     "HOME_ENV",
     "TOKEN_ENV",
+    "Account",
     "Installed",
     "LaunchError",
     "Package",
     "PackageUnavailable",
     "Settings",
+    "account_from_environment",
     "cache_home",
     "cached_installation",
     "check_purchase",
