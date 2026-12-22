@@ -6,6 +6,8 @@ described in `VERSIONING.md`.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-22
+
 ### Added
 
 - `sigrix-launcher skills`: one MCP server for every skill the token's account
@@ -33,6 +35,9 @@ described in `VERSIONING.md`.
 
 ### Changed
 
+- `sigrix-runtime` is pinned at 0.5.0, up from 0.1.0. The three modules a start
+  uses, for the purchase check, the download and the connection, are the same
+  file for file, so nothing a buyer sees changes.
 - The README opens with badges for the PyPI release, the Python versions, CI
   and the licence, and a new *Where it fits* section names the projects a
   start passes through: sigrix-runtime, whose client code checks the
