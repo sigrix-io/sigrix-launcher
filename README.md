@@ -97,7 +97,7 @@ What your client is offered:
 | `read_skill_file` | Reads a file the instructions name. A long one comes in parts. |
 | a prompt for each skill | The same instructions, for using a skill by hand. Most clients list prompts in their slash menu. |
 
-With more than 20 skills, `find_skill` and `use_skill` take the place of a tool for each, so that your library does not fill the model's context. Two skills of the same name are each offered with a short code after it.
+With more than 20 skills, `find_skill` and `use_skill` take the place of a tool for each, so that your library does not fill the model's context. Two skills of the same name are each offered with a short code after it, and so is a skill whose own name ends in what looks like one.
 
 **A skill is read from Sigrix each time it is used, and is not written to disk.** So it needs a connection, a seller's correction reaches you at the next use, and a refund ends the skill at the next use. If Sigrix cannot be reached, the answer says so and to try again, and never that a purchase ended. What your client keeps of a conversation is up to the client. A skill you get while the server runs appears within about five minutes.
 

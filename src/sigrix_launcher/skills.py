@@ -59,6 +59,7 @@ MAX_TOOL_NAME = 40
 _MATCHES = 10
 _SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")
 _SAFE_PATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*")
+_TAGGED = re.compile(r"-[0-9a-f]{8}\Z")
 _FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 
 
@@ -217,6 +218,8 @@ def tool_names(skills: Iterable[HeldSkill]) -> dict[str, HeldSkill]:
     Two sellers may give a skill the same name. Each of them is then offered with
     the first eight characters of its id's SHA-256 after the name, so neither is
     taken for the other and the names do not depend on the order they were bought in.
+    A name that ends as those do is tagged as well, or a seller could choose the one
+    that another's skill is offered under.
     """
     held = list(skills)
     slugs = {skill.id: re.sub(r"[^a-z0-9]+", "-", skill.name.lower()).strip("-") for skill in held}
@@ -224,7 +227,7 @@ def tool_names(skills: Iterable[HeldSkill]) -> dict[str, HeldSkill]:
     names = {}
     for skill in held:
         slug = slugs[skill.id]
-        if not slug or shared[slug] > 1 or len(slug) > MAX_TOOL_NAME:
+        if not slug or shared[slug] > 1 or len(slug) > MAX_TOOL_NAME or _TAGGED.search(slug):
             tag = hashlib.sha256(skill.id.encode("utf-8")).hexdigest()[:8]
             slug = f"{slug[: MAX_TOOL_NAME - len(tag) - 1].rstrip('-') or 'skill'}-{tag}"
         names[slug] = skill
@@ -241,8 +244,10 @@ class Library:
         self.source = source
         #: By the name each is offered under. ``None`` until Sigrix has answered once.
         self.offered: dict[str, HeldSkill] | None = None
-        #: Every name ever offered here, so a client still showing one is told what became of it.
-        self._known: dict[str, HeldSkill] = {}
+        #: Every skill ever offered here, as last listed, by its id and by each name it was offered
+        #: under. A client still showing one that has gone is told what became of it.
+        self._by_id: dict[str, HeldSkill] = {}
+        self._by_name: dict[str, HeldSkill] = {}
         self._reading = threading.Lock()
         self._read_at: float | None = None
 
@@ -255,7 +260,8 @@ class Library:
                 return
             asked_at = time.monotonic()
             offered = tool_names(self.source.held())
-            self._known = {**self._known, **offered}
+            self._by_id.update({skill.id: skill for skill in offered.values()})
+            self._by_name.update(offered)
             self.offered = offered
             self._read_at = asked_at
 
@@ -337,28 +343,27 @@ class Library:
         return "\n".join(f"- {name}: {offered[name].description}" for name in best)
 
     def _held(self, name: str) -> HeldSkill:
-        """The skill a client means by ``name``, from the list held, or from a new one if it is not in it.
+        """The skill a client means by ``name``, its id or a name it was offered under.
+
+        Asked for in a new list when nothing here is called that.
 
         One that left the list is still returned, for its own read to say why: Sigrix
         also leaves out a skill it has trouble with, and answers its read with a ``503``.
         """
         wanted = str(name or "").strip()
-        skill = self._offered(wanted) or self._known.get(wanted)
+        skill = self._meant(wanted)
         if skill is None:
             self.refresh()
-            skill = self._offered(wanted)
+            skill = self._meant(wanted)
         if skill is not None:
             return skill
         listed = ", ".join(self.offered or {}) or "none"
         raise NoSuchSkill(f"There is no skill {wanted!r} in this Sigrix library. It holds: {listed}.")
 
-    def _offered(self, name: str) -> HeldSkill | None:
-        offered = self.offered or {}
-        if name in offered:
-            return offered[name]
-        # A name offered before, when nothing shared it, still means the skill it meant then.
-        meant = self._known[name].id if name in self._known else name
-        return next((skill for skill in offered.values() if skill.id == meant), None)
+    def _meant(self, name: str) -> HeldSkill | None:
+        # An id before a name: a seller chooses the name, and could choose another skill's id.
+        skill = self._by_id.get(name) or self._by_name.get(name)
+        return None if skill is None else self._by_id[skill.id]
 
     def _name_of(self, skill: HeldSkill, asked: str) -> str:
         return next((name for name, held in (self.offered or {}).items() if held.id == skill.id), asked)
