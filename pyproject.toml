@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -35,9 +35,9 @@ dependencies = ["sigrix-runtime==0.5.0"]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8",
-    "ruff>=0.6",
-    "mypy==2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "mypy==2.5.0",
 ]
 
 [project.scripts]
