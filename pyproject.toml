@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "sigrix-launcher"
 version = "0.1.1"
-description = "Start a Sigrix-delivered MCP server you bought from the MCP client you already use: checks the purchase, fetches and verifies the package, installs it and hands over stdio."
+description = "Use what you bought on Sigrix from the MCP client you already use: start an MCP server you bought, or serve every skill you hold."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 authors = [{ name = "Sigrix" }]
-keywords = ["mcp", "model-context-protocol", "sigrix", "postern", "claude-code"]
+keywords = ["mcp", "model-context-protocol", "agent-skills", "sigrix", "postern", "claude-code"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

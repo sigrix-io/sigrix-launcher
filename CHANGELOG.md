@@ -8,6 +8,14 @@ described in `VERSIONING.md`.
 
 ### Added
 
+- `sigrix-launcher skills`: one MCP server for every skill the token's account
+  holds. Each skill is a tool, described as the skill is, that answers with its
+  instructions, and a prompt for using it by hand; `read_skill_file` reads the
+  files the instructions name. Past 20 skills, `find_skill` and `use_skill` take
+  the place of a tool each. A skill is read from Sigrix at each use and is never
+  written to disk, so a refund ends it at the next use, and a skill bought while
+  the server runs is announced to the client. It takes the account's token, not
+  a runner token. `run` is unchanged.
 - The package is typed: it ships `py.typed`, so a type checker reads its
   annotations, and CI checks them with `mypy --strict`. Two annotations were
   tightened to pass, and the file lock on Windows is chosen by `sys.platform`

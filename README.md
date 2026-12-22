@@ -12,9 +12,12 @@
 [![CI](https://github.com/sigrix-io/sigrix-launcher/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sigrix-io/sigrix-launcher/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/github/license/sigrix-io/sigrix-launcher)](https://github.com/sigrix-io/sigrix-launcher/blob/main/LICENSE)
 
-Start an MCP server you bought on [Sigrix](https://sigrix.io) from the client you already use — Claude Code, Claude Desktop, Cursor, or any MCP client that starts a server over stdio.
+Use what you bought on [Sigrix](https://sigrix.io) from the client you already use — Claude Code, Claude Desktop, Cursor, or any MCP client that starts a server over stdio. It has two commands:
 
-Some Sigrix listings are delivered by Sigrix rather than installed from a public registry: the seller's server is a package only its buyers can download. This launcher is what your client starts for one. On every start it:
+- `run` starts one MCP server you bought;
+- [`skills`](#your-skills) serves every skill you hold, as one MCP server.
+
+Some Sigrix listings are delivered by Sigrix rather than installed from a public registry: the seller's server is a package only its buyers can download. `run` is what your client starts for one. On every start it:
 
 1. asks Sigrix whether your token owns the listing;
 2. downloads the seller's package and verifies it before anything is written;
@@ -57,13 +60,58 @@ claude mcp add modelwatch -e SIGRIX_TOKEN=YOUR_SIGRIX_TOKEN -- uvx sigrix-launch
 
 Arguments after the identifier are passed to the seller's server: `... run <seller>/<listing-id> -- --verbose`. Any other variable in the `env` block (an API key the listing asks for, say) reaches the server as it is.
 
+## Your skills
+
+`sigrix-launcher skills` is one MCP server for all the skills you got on Sigrix, bought or free. Your client starts it with your account's token, and there is nothing to add for the next skill you get.
+
+**Claude Code**
+
+```sh
+claude mcp add sigrix-skills -e SIGRIX_TOKEN=YOUR_SIGRIX_TOKEN -- uvx sigrix-launcher skills
+```
+
+**Claude Desktop** (`claude_desktop_config.json`) and **Cursor** (`.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "sigrix-skills": {
+      "command": "uvx",
+      "args": [
+        "sigrix-launcher",
+        "skills"
+      ],
+      "env": {
+        "SIGRIX_TOKEN": "YOUR_SIGRIX_TOKEN"
+      }
+    }
+  }
+}
+```
+
+What your client is offered:
+
+| | |
+| --- | --- |
+| a tool for each skill | Named and described as the skill is. It answers with the skill's instructions. |
+| `read_skill_file` | Reads a file the instructions name. A long one comes in parts. |
+| a prompt for each skill | The same instructions, for using a skill by hand. Most clients list prompts in their slash menu. |
+
+With more than 20 skills, `find_skill` and `use_skill` take the place of a tool for each, so that your library does not fill the model's context. Two skills of the same name are each offered with a short code after it.
+
+**A skill is read from Sigrix each time it is used, and is not written to disk.** So it needs a connection, a seller's correction reaches you at the next use, and a refund ends the skill at the next use. If Sigrix cannot be reached, the answer says so and to try again, and never that a purchase ended. What your client keeps of a conversation is up to the client. A skill you get while the server runs appears within about five minutes.
+
 ## Your token
 
-`SIGRIX_TOKEN` is a runner token for this listing: create one under **Runner tokens** on your Sigrix account's plugins page, <https://sigrix.io/account/plugins>, one for each machine. It covers this one listing, and revoking it there stops this configuration and nothing else. The plugin feed token on the same page works too and covers everything you bought, but regenerating it replaces it everywhere at once.
+**For `skills`**, `SIGRIX_TOKEN` is the token on your Sigrix account's plugins page, <https://sigrix.io/account/plugins>. A runner token does not work here, because it covers one listing.
 
-The launcher sends it only in the `Authorization` header of its two requests to Sigrix, never writes it to disk, and starts the seller's server without it — nor any other `SIGRIX_` or `POSTERN_` variable.
+**For `run`**, `SIGRIX_TOKEN` is a runner token for this listing: create one under **Runner tokens** on your Sigrix account's plugins page, <https://sigrix.io/account/plugins>, one for each machine. It covers this one listing, and revoking it there stops this configuration and nothing else. The plugin feed token on the same page works too and covers everything you bought, but regenerating it replaces it everywhere at once.
+
+The launcher sends it only in the `Authorization` header of its requests to Sigrix, never writes it to disk, and starts the seller's server without it — nor any other `SIGRIX_` or `POSTERN_` variable.
 
 ## When it does not start
+
+This section and the next are about `run`. `skills` stops at the start only when `SIGRIX_TOKEN` is missing or Sigrix does not accept it, and keeps nothing on your machine.
 
 It prints one sentence on stderr saying why and exits; your client shows it in the server's log.
 
@@ -82,13 +130,13 @@ Everything is under one folder: `~/.cache/sigrix-launcher` on Linux, `~/Library/
 
 | Variable | |
 | --- | --- |
-| `SIGRIX_TOKEN` | Required. A runner token for this listing, from the plugins page. |
-| `SIGRIX_LAUNCHER_HOME` | Optional. Where installed versions are kept. |
+| `SIGRIX_TOKEN` | Required. From the plugins page: your account's token for `skills`, or a runner token for the listing for `run`. |
+| `SIGRIX_LAUNCHER_HOME` | Optional. Where `run` keeps installed versions. |
 | `POSTERN_DISTRIBUTOR` | Optional; defaults to `https://sigrix.io`. For testing against another distributor. Plain `http://` is accepted only to a loopback address. |
 
 ## Where it fits
 
-sigrix-launcher is one of the open-source projects [Sigrix](https://sigrix.io) publishes, and the buyer's end of an MCP server sold there. Its neighbours:
+sigrix-launcher is one of the open-source projects [Sigrix](https://sigrix.io) publishes, and the buyer's end of an MCP server or a skill sold there. Its neighbours:
 
 - **[sigrix-runtime](https://github.com/sigrix-io/sigrix-runtime)**, the runner inside every bundle Sigrix delivers. The purchase check and the verified download here are its client code, so a buyer who bought a whole agent rather than an MCP server meets the same check through it.
 - **[Postern](https://github.com/sigrix-io/postern)**, the open protocol both speak to Sigrix: four HTTP verbs, and a per-agent check that whoever is running an agent is allowed to.

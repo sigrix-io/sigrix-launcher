@@ -1,6 +1,8 @@
-"""Start a Sigrix-delivered MCP server you bought, from the MCP client you already use.
+"""Use what you bought on Sigrix from the MCP client you already use.
 
-What happens on every start, in order:
+``sigrix-launcher skills`` serves the skills a buyer holds (``skills`` and
+``skills_server``). ``sigrix-launcher run`` starts one MCP server they bought, and
+the rest of this is about it. What happens on every start, in order:
 
 1. **The purchase is checked.** ``SIGRIX_TOKEN`` is presented to the
    distributor's entitlement check, through the Postern runner's own client
