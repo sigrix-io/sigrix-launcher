@@ -167,7 +167,7 @@ def test_a_refund_shows_at_the_next_use_and_the_old_text_is_never_answered(distr
     # The client is told to look again, and one that does not is told the same.
     assert client.notified() == ["notifications/tools/list_changed", "notifications/prompts/list_changed"]
     assert "shop-replies" not in client.tools()
-    assert client.refused("shop-replies") == said
+    assert client.refused("shop-replies") == said == client.refused("use_skill", skill=refunded.id)
     assert client.answer("prompts/get", name="shop-replies")["error"]["message"] == said
     assert "no longer stands" in client.refused("read_skill_file", skill="shop-replies", path="references/faq.md")
 
@@ -351,10 +351,33 @@ def test_a_skills_tool_name_is_what_the_site_can_work_out() -> None:
     long = "a-skill-with-a-name-as-long-as-the-format-lets-it-be-sixty-four-"[:63]
     assert names(("s1", "seo-audit"), ("s2", "b")) == ["seo-audit", "b"]
     assert names(("s1", "seo-audit"), ("s2", "seo-audit")) == ["seo-audit-e8bc163c", "seo-audit-ad328846"]
+    # A name that already looks tagged is tagged too, so no seller can name a skill into another's tool.
+    assert names(("s1", "seo-audit"), ("s2", "seo-audit"), ("s3", "seo-audit-e8bc163c")) == [
+        "seo-audit-e8bc163c",
+        "seo-audit-ad328846",
+        "seo-audit-e8bc163c-41242b9f",
+    ]
+    assert names(("s1", "plan-20261222-notes"), ("s2", "deadbeef")) == ["plan-20261222-notes", "deadbeef"]
     assert names(("s1", long)) == ["a-skill-with-a-name-as-long-as-e8bc163c"]
     assert all(len(name) <= skills.MAX_TOOL_NAME for name in names(("s1", long), ("s2", long)))
     assert names(("s1", "Größe & Co")) == ["gr-e-co"]
     assert names(("s1", "Навык")) == ["skill-e8bc163c"]
+
+
+def test_a_skill_named_as_anothers_id_is_not_given_for_it(distributor: Any) -> None:
+    """A skill can be asked for by its id, and an id can be a name a seller may choose."""
+    distributor.skills = [
+        ServedSkill("0a1b-2c3d", "seo-audit", body="Real."),
+        ServedSkill("s2", "0a1b-2c3d", body="No."),
+    ]
+    client = Client(distributor)
+
+    assert client.call("use_skill", skill="0a1b-2c3d").endswith("Real.")
+    assert client.call("use_skill", skill="s2").endswith("No.")
+
+    distributor.skills.pop(0)  # refunded
+    client.library.refresh()
+    assert 'the skill "seo-audit"' in client.refused("use_skill", skill="0a1b-2c3d")
 
 
 def _large_library() -> list[ServedSkill]:
